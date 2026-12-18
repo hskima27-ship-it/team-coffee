@@ -9,7 +9,7 @@
 
 1. 링크를 연다. (로그인 없음)
 2. **내 이름**을 한 번 넣는다 → 이 기기(`localStorage: coffee_my_name`)에 저장돼 다음부터 자동 입력.
-3. 메뉴를 고르고 옵션(ICE/HOT, 샷, 디카페인, 당도·시럽, 얼음·우유, 요청사항)을 정해 **담기**.
+3. 메뉴를 고르고 옵션(온도, 사이즈 기본/라지, 샷, 디카페인, 당도·시럽, 얼음·우유, 요청사항)을 정해 **담기**.
 4. **취합본** 탭에서 메뉴별 합산 / 사람별 보기를 보고 **취합본 복사**로 카톡에 붙여넣는다.
 5. 다음 차수는 **취합본 비우기**(확인 패널)로 시작한다. 메뉴 목록은 유지된다.
 
@@ -37,7 +37,7 @@
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | GET | `/api/coffee/state` | `{ok, round_id, orders[], menus[], updated_at}` |
-| POST | `/api/coffee/order` | `{name, menu, temp, shot, caffeine, syrup, extra, memo}` — 이름 기준 upsert |
+| POST | `/api/coffee/order` | `{name, menu, temp, size, shot, caffeine, syrup, extra, memo}` — 이름 기준 upsert (`size`: `기본`/`라지`, 생략 시 `기본`) |
 | DELETE | `/api/coffee/order/{name}` | 이름 기준 삭제 (없어도 200) |
 | POST | `/api/coffee/menus` | `{name, onlyTemp?}` — 공용 메뉴 추가 |
 | POST | `/api/coffee/reset` | 주문 비우고 `round_id` +1 (메뉴 유지) |

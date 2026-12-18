@@ -44,6 +44,7 @@
     addMenuBtn: $('addMenuBtn'),
 
     tempSeg: $('tempSeg'),
+    sizeSeg: $('sizeSeg'),
     shotSeg: $('shotSeg'),
     caffeineSeg: $('caffeineSeg'),
     syrupInput: $('syrupInput'),
@@ -76,7 +77,7 @@
   };
 
   var board = { round_id: 1, orders: [], menus: [], updated_at: '' };
-  var draft = { menu: '', temp: 'ICE', shot: 0, caffeine: true, syrup: '', extra: '', memo: '' };
+  var draft = { menu: '', temp: 'ICE', size: '기본', shot: 0, caffeine: true, syrup: '', extra: '', memo: '' };
   var myName = '';
   var boardMode = 'menu';
   var loading = false;
@@ -111,7 +112,7 @@
 
   function saveLastOrder(order) {
     storeSet(LS_LAST, JSON.stringify({
-      menu: order.menu, temp: order.temp, shot: order.shot,
+      menu: order.menu, temp: order.temp, size: order.size === '라지' ? '라지' : '기본', shot: order.shot,
       caffeine: order.caffeine, syrup: order.syrup, extra: order.extra, memo: order.memo
     }));
   }
@@ -196,6 +197,7 @@
 
   function optionsText(order) {
     var parts = [];
+    if ( order.size === '라지' ) { parts.push('라지'); }
     if ( Number(order.shot) > 0 ) { parts.push('샷 +' + order.shot); }
     if ( order.caffeine === false ) { parts.push('디카페인'); }
     if ( order.syrup ) { parts.push(order.syrup); }
@@ -351,6 +353,7 @@
             name: myName,
             menu: info.name,
             temp: info.onlyTemp ? 'ICE' : draft.temp,
+            size: draft.size === '라지' ? '라지' : '기본',
             shot: 0,
             caffeine: true,
             syrup: '',
@@ -423,6 +426,12 @@
       shotButtons[j].className = shotValue === draft.shot ? 'is-active' : '';
     }
 
+    var sizeButtons = el.sizeSeg.querySelectorAll('button');
+    for ( var s = 0; s < sizeButtons.length; s += 1 ) {
+      var sizeValue = sizeButtons[s].getAttribute('data-size');
+      sizeButtons[s].className = sizeValue === draft.size ? 'is-active' : '';
+    }
+
     var caffeineButtons = el.caffeineSeg.querySelectorAll('button');
     for ( var k = 0; k < caffeineButtons.length; k += 1 ) {
       var caffeineValue = caffeineButtons[k].getAttribute('data-caffeine') === '1';
@@ -437,6 +446,7 @@
     return {
       menu: draft.menu,
       temp: draft.temp,
+      size: draft.size === '라지' ? '라지' : '기본',
       shot: draft.shot,
       caffeine: draft.caffeine,
       syrup: (el.syrupInput.value || '').trim(),
@@ -458,7 +468,7 @@
     var index = {};
     for ( var i = 0; i < board.orders.length; i += 1 ) {
       var order = board.orders[i];
-      var key = [order.menu, order.temp, order.shot, order.caffeine ? 1 : 0,
+      var key = [order.menu, order.temp, order.size === '라지' ? '라지' : '기본', order.shot, order.caffeine ? 1 : 0,
         order.syrup || '', order.extra || '', order.memo || ''].join('\u0001');
       if ( !index[key] ) {
         index[key] = { sample: order, people: [] };
@@ -649,6 +659,7 @@
       name: (order.name || '').trim(),
       menu: (order.menu || '').trim(),
       temp: order.temp,
+      size: order.size === '라지' ? '라지' : '기본',
       shot: Number(order.shot) || 0,
       caffeine: order.caffeine !== false,
       syrup: order.syrup || '',
@@ -873,6 +884,14 @@
       renderSummary();
     });
 
+    el.sizeSeg.addEventListener('click', function (event) {
+      var button = event.target.closest('button');
+      if ( !button ) { return; }
+      draft.size = button.getAttribute('data-size') === '라지' ? '라지' : '기본';
+      renderOptions();
+      renderSummary();
+    });
+
     el.shotSeg.addEventListener('click', function (event) {
       var button = event.target.closest('button');
       if ( !button ) { return; }
@@ -909,6 +928,7 @@
       if ( !last || !last.menu ) { return; }
       var order = {
         name: myName, menu: last.menu, temp: last.temp || 'ICE',
+        size: last.size === '라지' ? '라지' : '기본',
         shot: Number(last.shot) || 0, caffeine: last.caffeine !== false,
         syrup: last.syrup || '', extra: last.extra || '', memo: last.memo || ''
       };
@@ -920,6 +940,7 @@
       if ( !last || !last.menu ) { return; }
       draft.menu = last.menu;
       draft.temp = last.temp === 'HOT' ? 'HOT' : 'ICE';
+      draft.size = last.size === '라지' ? '라지' : '기본';
       draft.shot = Number(last.shot) || 0;
       draft.caffeine = last.caffeine !== false;
       el.syrupInput.value = last.syrup || '';
