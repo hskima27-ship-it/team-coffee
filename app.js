@@ -60,6 +60,7 @@
   function $(id) { return document.getElementById(id); }
 
   var el = {
+    pageTitle: $('pageTitle'),
     roundLabel: $('roundLabel'),
     conn: $('conn'),
     connText: $('connText'),
@@ -1063,11 +1064,13 @@
     if ( room === ROOM_DEFAULT ) {
       el.roomNow.textContent = '기본 방';
       el.roomNow.className = 'room-now';
+      if ( el.pageTitle ) { el.pageTitle.textContent = '팀 커피 주문'; }
       document.title = '팀 커피 주문';
     } else {
       el.roomNow.textContent = '방 · ' + room;
       el.roomNow.className = 'room-now is-room';
-      document.title = '팀 커피 주문 · ' + room;
+      if ( el.pageTitle ) { el.pageTitle.textContent = '커피 주문'; }
+      document.title = '커피 주문 · ' + room;
     }
   }
 
