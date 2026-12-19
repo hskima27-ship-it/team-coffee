@@ -12,6 +12,51 @@
   var LS_LAST = 'coffee_my_last_order';
   var LS_COUNTS = 'coffee_menu_counts';
 
+  /* 방(room): URL ?room=... 로 고른다. 없거나 default 면 기본 방(기존 주소 그대로).
+   * 방마다 API 호출(?room=)과 브라우저 저장 키가 모두 따로라 서로 겹치지 않는다. */
+  var ROOM_DEFAULT = 'default';
+  var ROOM_RE = /^[A-Za-z0-9가-힣_-]{1,32}$/;
+  var room = ROOM_DEFAULT;
+  var roomInvalid = false;
+
+  function queryParam(name) {
+    var search = window.location.search || '';
+    if ( search.charAt(0) === '?' ) { search = search.slice(1); }
+    if ( !search ) { return ''; }
+    var parts = search.split('&');
+    for ( var i = 0; i < parts.length; i += 1 ) {
+      var pair = parts[i].split('=');
+      var key = pair.shift();
+      try { key = decodeURIComponent(key.replace(/\+/g, ' ')); } catch ( e ) {}
+      if ( key !== name ) { continue; }
+      try { return decodeURIComponent(pair.join('=').replace(/\+/g, ' ')); } catch ( e2 ) { return ''; }
+    }
+    return '';
+  }
+
+  function normalizeRoom(raw) {
+    var value = String(raw || '').trim();
+    if ( value && typeof value.normalize === 'function' ) { value = value.normalize('NFC'); }
+    return value;
+  }
+
+  function readRoom() {
+    var raw = normalizeRoom(queryParam('room'));
+    if ( !raw || raw === ROOM_DEFAULT ) { return ROOM_DEFAULT; }
+    if ( !ROOM_RE.test(raw) ) { roomInvalid = true; return ROOM_DEFAULT; }
+    return raw;
+  }
+
+  function roomKey(base) {
+    return room === ROOM_DEFAULT ? base : base + '__' + room;
+  }
+
+  function apiUrl(path) {
+    if ( room === ROOM_DEFAULT ) { return API + path; }
+    var sep = path.indexOf('?') === -1 ? '?' : '&';
+    return API + path + sep + 'room=' + encodeURIComponent(room);
+  }
+
   function $(id) { return document.getElementById(id); }
 
   var el = {
@@ -73,6 +118,17 @@
     resetCancelBtn: $('resetCancelBtn'),
     resetConfirmBtn: $('resetConfirmBtn'),
 
+    roomNow: $('roomNow'),
+    roomMakeBtn: $('roomMakeBtn'),
+    roomPanel: $('roomPanel'),
+    roomInput: $('roomInput'),
+    roomRandomBtn: $('roomRandomBtn'),
+    roomError: $('roomError'),
+    roomCopyBtn: $('roomCopyBtn'),
+    roomResult: $('roomResult'),
+    roomLinkInput: $('roomLinkInput'),
+    roomOpenLink: $('roomOpenLink'),
+
     toast: $('toast')
   };
 
@@ -107,25 +163,25 @@
   }
 
   function saveMyName(name) {
-    if (name) { storeSet(LS_NAME, name); } else { storeRemove(LS_NAME); }
+    if (name) { storeSet(roomKey(LS_NAME), name); } else { storeRemove(roomKey(LS_NAME)); }
   }
 
   function saveLastOrder(order) {
-    storeSet(LS_LAST, JSON.stringify({
+    storeSet(roomKey(LS_LAST), JSON.stringify({
       menu: order.menu, temp: order.temp, size: order.size === '라지' ? '라지' : '기본', shot: order.shot,
       caffeine: order.caffeine, syrup: order.syrup, extra: order.extra, memo: order.memo
     }));
   }
 
   function bumpMenuCount(menu) {
-    var counts = readJSON(LS_COUNTS);
+    var counts = readJSON(roomKey(LS_COUNTS));
     if (!counts || typeof counts !== 'object') { counts = {}; }
     counts[menu] = (Number(counts[menu]) || 0) + 1;
-    storeSet(LS_COUNTS, JSON.stringify(counts));
+    storeSet(roomKey(LS_COUNTS), JSON.stringify(counts));
   }
 
   function frequentMenus() {
-    var counts = readJSON(LS_COUNTS) || {};
+    var counts = readJSON(roomKey(LS_COUNTS)) || {};
     var list = [];
     for ( var name in counts ) {
       if ( Object.prototype.hasOwnProperty.call(counts, name) ) {
@@ -160,7 +216,7 @@
       timer = window.setTimeout(function () { controller.abort(); }, options.timeout || 15000);
     }
 
-    return window.fetch(API + path, init).then(function (res) {
+    return window.fetch(apiUrl(path), init).then(function (res) {
       if ( timer ) { window.clearTimeout(timer); }
       return res.text().then(function (text) {
         var data = {};
@@ -187,8 +243,11 @@
       if ( err.data && err.data.error === 'menus_full' ) { return '메뉴가 50개 꽉 찼어요'; }
       return '지금은 더 담을 수 없어요';
     }
-    if ( err.status === 422 ) { return '이름·메뉴를 다시 확인해 주세요'; }
-    if ( err.status === 400 ) { return '이름에 / 는 쓸 수 없어요'; }
+    if ( err.status === 422 ) { return '값을 다시 확인해 주세요'; }
+    if ( err.status === 400 ) {
+      if ( err.data && err.data.error === 'invalid_room' ) { return '방 주소가 올바르지 않아요'; }
+      return '이름에 / 는 쓸 수 없어요';
+    }
     if ( err.name === 'AbortError' || err.status === undefined ) { return '연결이 느려요. 잠시 뒤 다시 시도해 주세요'; }
     return '저장하지 못했어요. 다시 시도해 주세요';
   }
@@ -328,7 +387,7 @@
   /* ------------------------------------------------------------ 그리기: 빠른 담기 */
 
   function renderQuick() {
-    var last = readJSON(LS_LAST);
+    var last = readJSON(roomKey(LS_LAST));
     var hasLast = !!(last && last.menu);
     el.lastOrderBtn.hidden = !hasLast;
     el.lastOrderEditBtn.hidden = !hasLast;
@@ -924,7 +983,7 @@
     });
 
     el.lastOrderBtn.addEventListener('click', function () {
-      var last = readJSON(LS_LAST);
+      var last = readJSON(roomKey(LS_LAST));
       if ( !last || !last.menu ) { return; }
       var order = {
         name: myName, menu: last.menu, temp: last.temp || 'ICE',
@@ -936,7 +995,7 @@
     });
 
     el.lastOrderEditBtn.addEventListener('click', function () {
-      var last = readJSON(LS_LAST);
+      var last = readJSON(roomKey(LS_LAST));
       if ( !last || !last.menu ) { return; }
       draft.menu = last.menu;
       draft.temp = last.temp === 'HOT' ? 'HOT' : 'ICE';
@@ -975,6 +1034,17 @@
     });
     el.resetConfirmBtn.addEventListener('click', resetRound);
 
+    el.roomMakeBtn.addEventListener('click', function () { toggleRoomPanel(); });
+    el.roomRandomBtn.addEventListener('click', makeRandomRoom);
+    el.roomCopyBtn.addEventListener('click', copyRoomLink);
+    el.roomInput.addEventListener('input', function () { roomError(''); });
+    el.roomInput.addEventListener('keydown', function (event) {
+      if ( event.key === 'Enter' ) { event.preventDefault(); copyRoomLink(); }
+    });
+    el.roomOpenLink.addEventListener('click', function (event) {
+      if ( el.roomOpenLink.getAttribute('aria-disabled') === 'true' ) { event.preventDefault(); }
+    });
+
     el.conn.addEventListener('click', function () {
       setConn('warn', '확인 중');
       loadState();
@@ -987,16 +1057,152 @@
     window.addEventListener('online', function () { loadState(); });
   }
 
+  /* ------------------------------------------------------------ 방(room) */
+
+  function renderRoom() {
+    if ( room === ROOM_DEFAULT ) {
+      el.roomNow.textContent = '기본 방';
+      el.roomNow.className = 'room-now';
+      document.title = '팀 커피 주문';
+    } else {
+      el.roomNow.textContent = '방 · ' + room;
+      el.roomNow.className = 'room-now is-room';
+      document.title = '팀 커피 주문 · ' + room;
+    }
+  }
+
+  function shareUrlFor(name) {
+    var base = window.location.origin + window.location.pathname;
+    return name && name !== ROOM_DEFAULT ? base + '?room=' + encodeURIComponent(name) : base;
+  }
+
+  function roomError(message) {
+    if ( !message ) {
+      el.roomError.hidden = true;
+      el.roomError.textContent = '';
+      el.roomInput.className = 'input';
+      return;
+    }
+    el.roomError.hidden = false;
+    el.roomError.textContent = message;
+    el.roomInput.className = 'input is-invalid';
+  }
+
+  function makeRoomCode() {
+    var chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    var out = '';
+    var values = null;
+    try {
+      if ( window.crypto && window.crypto.getRandomValues ) {
+        values = new Uint32Array(6);
+        window.crypto.getRandomValues(values);
+      }
+    } catch ( e ) { values = null; }
+    for ( var i = 0; i < 6; i += 1 ) {
+      var n = values ? values[i] : Math.floor(Math.random() * 4294967296);
+      out += chars.charAt(n % chars.length);
+    }
+    return 'room-' + out;
+  }
+
+  function toggleRoomPanel(force) {
+    var open = typeof force === 'boolean' ? force : el.roomPanel.hidden;
+    el.roomPanel.hidden = !open;
+    el.roomMakeBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if ( open ) {
+      roomError('');
+      if ( !el.roomInput.value ) { el.roomInput.value = room === ROOM_DEFAULT ? '' : room; }
+      try { el.roomInput.focus(); } catch ( e ) {}
+    }
+  }
+
+  function selectedRoomForLink() {
+    var value = normalizeRoom(el.roomInput.value);
+    if ( !value ) {
+      roomError('방 이름을 넣어 주세요 (예: team2, 회의실A)');
+      el.roomInput.focus();
+      return null;
+    }
+    if ( value === ROOM_DEFAULT ) {
+      roomError('"default" 는 기본 방이라 다른 방 이름을 써 주세요');
+      el.roomInput.focus();
+      return null;
+    }
+    if ( !ROOM_RE.test(value) ) {
+      roomError('영문·숫자·한글·-·_ 만, 32자 이내로 만들어 주세요');
+      el.roomInput.focus();
+      return null;
+    }
+    roomError('');
+    return value;
+  }
+
+  function showRoomLink(name) {
+    var url = shareUrlFor(name);
+    el.roomResult.hidden = false;
+    el.roomLinkInput.value = url;
+    el.roomOpenLink.href = url;
+    if ( name === room ) {
+      el.roomOpenLink.textContent = '지금 이 방이에요';
+      el.roomOpenLink.className = 'room-open is-here';
+      el.roomOpenLink.setAttribute('aria-disabled', 'true');
+    } else {
+      el.roomOpenLink.textContent = '이 방으로 열기';
+      el.roomOpenLink.className = 'room-open';
+      el.roomOpenLink.removeAttribute('aria-disabled');
+    }
+    return url;
+  }
+
+  function copyTextFallback(input) {
+    try {
+      input.focus();
+      input.select();
+      input.setSelectionRange(0, input.value.length);
+      return !!(document.execCommand && document.execCommand('copy'));
+    } catch ( e ) { return false; }
+  }
+
+  function copyRoomLink() {
+    var name = selectedRoomForLink();
+    if ( !name ) { return; }
+    var url = showRoomLink(name);
+    var done = function () {
+      toast('주문방 링크를 복사했어요 · ' + name);
+    };
+    var fallback = function () {
+      if ( copyTextFallback(el.roomLinkInput) ) { done(); } else {
+        toast('아래 링크를 길게 눌러 복사해 주세요', true);
+      }
+    };
+    if ( navigator.clipboard && navigator.clipboard.writeText ) {
+      navigator.clipboard.writeText(url).then(done, fallback);
+      return;
+    }
+    fallback();
+  }
+
+  function makeRandomRoom() {
+    el.roomInput.value = makeRoomCode();
+    roomError('');
+    copyRoomLink();
+  }
+
   /* ------------------------------------------------------------ 시작 */
 
   function start() {
-    myName = (storeGet(LS_NAME) || '').trim();
+    room = readRoom();
+    renderRoom();
+    myName = (storeGet(roomKey(LS_NAME)) || '').trim();
     el.nameInput.value = myName;
     bind();
     renderOptions();
     renderSummary();
     renderQuick();
     renderNameChips();
+    if ( roomInvalid ) {
+      toast('방 주소가 올바르지 않아 기본 방으로 열었어요', true);
+    }
     setConn('warn', '연결 중');
     loadState();
     scheduleNext(POLL_MS);

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2a1d16">
 <meta name="description" content="카톡 링크로 함께 쓰는 팀 커피 주문 취합 보드">
 <title>팀 커피 주문</title>
-<link rel="stylesheet" href="styles.css?v=20261218f">
+<link rel="stylesheet" href="styles.css?v=20261219a">
 </head>
 <body>
 <div class="shell">
@@ -23,6 +23,25 @@
       <span class="conn-dot" id="connDot"></span><span id="connText">연결 중</span>
     </button>
   </header>
+
+  <div class="room-bar">
+    <span class="room-now" id="roomNow">기본 방</span>
+    <button class="room-make" id="roomMakeBtn" type="button" aria-expanded="false" aria-controls="roomPanel">새 주문방 링크</button>
+  </div>
+  <div class="room-panel" id="roomPanel" hidden>
+    <p class="room-hint">방마다 주문·메뉴·초기화가 따로 놀아요. 방 이름을 넣거나 랜덤 코드로 만들어 링크를 바로 복사하세요.</p>
+    <div class="row row-tight">
+      <input class="input" id="roomInput" type="text" maxlength="32" placeholder="방 이름 (예: 회의실A, team2)"
+             autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+      <button class="btn btn-ghost" id="roomRandomBtn" type="button">랜덤</button>
+    </div>
+    <p class="room-error" id="roomError" hidden></p>
+    <button class="btn btn-primary btn-wide" id="roomCopyBtn" type="button">공유 링크 복사</button>
+    <div class="room-result" id="roomResult" hidden>
+      <input class="room-link-input" id="roomLinkInput" type="text" readonly aria-label="공유 링크">
+      <a class="room-open" id="roomOpenLink" href="#">이 방으로 열기</a>
+    </div>
+  </div>
 
   <nav class="tabs" aria-label="화면 전환">
     <button class="tab is-active" id="tabOrder" type="button" aria-selected="true" role="tab">주문하기</button>
@@ -204,6 +223,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
-<script src="app.js?v=20261218f" defer></script>
+<script src="app.js?v=20261219a" defer></script>
 </body>
 </html>
